@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="1000" height="760" fill="#ffffff"/>
+  <text x="40" y="46" font-size="25" font-weight="700" fill="#111">THPESP wiring: 4 wires</text>
+  <text x="40" y="72" font-size="15" fill="#444">Front view: OLED facing you, USB-C at the top. The left/right sides swap when you look from the back.</text>
+
+  <!-- wires, drawn under the parts; the one crossing has a bridge -->
+  <g fill="none" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M400 340 H480 V240 H710" stroke="#1f6fd1"/>
+    <path d="M160 226 H100 V550 H540 V254 A14 14 0 0 1 540 226 V190 H710" stroke="#d62828"/>
+    <path d="M160 188 H70 V580 H600 V290 H710" stroke="#111111"/>
+    <path d="M400 302 H450 V104 H970 V412 H650 V340 H710" stroke="#d9a400"/>
+  </g>
+
+  <!-- ESP32-C3 board -->
+  <g>
+    <rect x="140" y="120" width="280" height="400" rx="16" fill="#5b2a86"/>
+    <rect x="225" y="98" width="110" height="78" rx="8" fill="#c9ccd1" stroke="#8a8f96"/>
+    <text x="280" y="142" font-size="15" text-anchor="middle" fill="#333">USB-C</text>
+    <rect x="212" y="205" width="136" height="150" rx="6" fill="#14181f" stroke="#c7b98a" stroke-width="2"/>
+    <g font-family="Consolas, monospace" font-size="17" fill="#9fd0ff">
+      <text x="222" y="238">T:24.5C</text>
+      <text x="222" y="268">H:55%</text>
+      <text x="222" y="298">P:1013.2hPa</text>
+      <text x="222" y="328" font-size="13">192.168.1.123</text>
+    </g>
+    <rect x="180" y="455" width="50" height="38" rx="4" fill="#d8d8d8"/><circle cx="205" cy="474" r="10" fill="#333"/>
+    <rect x="330" y="455" width="50" height="38" rx="4" fill="#d8d8d8"/><circle cx="355" cy="474" r="10" fill="#333"/>
+    <text x="205" y="511" font-size="12" text-anchor="middle" fill="#fff">BOOT</text>
+    <text x="355" y="511" font-size="12" text-anchor="middle" fill="#fff">RST</text>
+    <text x="280" y="395" font-size="15" text-anchor="middle" fill="#fff">ESP32-C3 + OLED</text>
+  </g>
+
+  <!-- unused pads -->
+  <g fill="#e8c766" stroke="#8f7426" stroke-width="2">
+    <circle cx="160" cy="150" r="9"/><circle cx="160" cy="264" r="9"/><circle cx="160" cy="302" r="9"/>
+    <circle cx="160" cy="340" r="9"/><circle cx="160" cy="378" r="9"/><circle cx="160" cy="416" r="9"/>
+    <circle cx="400" cy="150" r="9"/><circle cx="400" cy="188" r="9"/><circle cx="400" cy="226" r="9"/>
+    <circle cx="400" cy="264" r="9"/><circle cx="400" cy="378" r="9"/><circle cx="400" cy="416" r="9"/>
+  </g>
+  <!-- used pads -->
+  <g stroke="#ffffff" stroke-width="3">
+    <circle cx="160" cy="188" r="12" fill="#111111"/>
+    <circle cx="160" cy="226" r="12" fill="#d62828"/>
+    <circle cx="400" cy="302" r="12" fill="#d9a400"/>
+    <circle cx="400" cy="340" r="12" fill="#1f6fd1"/>
+  </g>
+  <!-- pad labels -->
+  <g font-size="14" fill="#fff">
+    <text x="176" y="155" opacity=".75">5V</text>
+    <text x="178" y="193" font-weight="700">GND</text>
+    <text x="178" y="231" font-weight="700">3V3</text>
+    <g opacity=".75"><text x="176" y="269">RX</text><text x="176" y="307">TX</text><text x="176" y="345">2</text><text x="176" y="383">1</text><text x="176" y="421">0</text></g>
+    <g text-anchor="end">
+      <g opacity=".75"><text x="384" y="155">10</text><text x="384" y="193">9</text><text x="384" y="231">8</text><text x="384" y="269">7</text><text x="384" y="383">4</text><text x="384" y="421">3</text></g>
+      <text x="382" y="307" font-weight="700">6</text>
+      <text x="382" y="345" font-weight="700">5</text>
+    </g>
+  </g>
+
+  <!-- wire names -->
+  <g font-size="14" font-weight="600" fill="#111">
+    <text x="470" y="122">yellow SCL</text>
+    <text x="556" y="182">red 3V3</text>
+    <text x="560" y="232">blue SDA</text>
+    <text x="612" y="282">black</text>
+  </g>
+
+  <!-- sensor, as in the product photo -->
+  <rect x="680" y="125" width="262" height="262" fill="#4b1f7a"/>
+  <g fill="#ffffff" stroke="#b9b9c6" stroke-width="7"><circle cx="817" cy="157" r="22"/><circle cx="817" cy="355" r="22"/></g>
+  <rect x="688" y="164" width="48" height="202" fill="none" stroke="#fff" stroke-width="3"/>
+  <line x1="688" y1="215" x2="736" y2="215" stroke="#fff" stroke-width="3"/>
+  <g stroke="#ffffff" stroke-width="3">
+    <rect x="700" y="178" width="24" height="24" fill="#d62828"/>
+    <circle cx="712" cy="240" r="12" fill="#1f6fd1"/>
+    <circle cx="712" cy="290" r="12" fill="#111111"/>
+    <circle cx="712" cy="340" r="12" fill="#d9a400"/>
+  </g>
+  <g font-size="18" fill="#fff" font-weight="700">
+    <text x="744" y="197">VDD</text><text x="744" y="247">SDA</text><text x="744" y="297">GND</text><text x="744" y="347">SCL</text>
+  </g>
+  <g fill="#d8d3c6" stroke="#fff"><rect x="868" y="208" width="48" height="36" rx="3"/><rect x="866" y="276" width="52" height="52" rx="3"/></g>
+  <circle cx="904" cy="230" r="3.5" fill="#222"/><rect x="882" y="308" width="20" height="9" rx="4" fill="#6b5a1e"/>
+  <g font-size="11" fill="#fff" text-anchor="middle"><text x="892" y="200">BMP280</text><text x="892" y="344">AHT20</text></g>
+
+  <rect x="650" y="436" width="310" height="100" rx="10" fill="#fff7e0" stroke="#d9a400"/>
+  <text x="668" y="462" font-size="15" font-weight="700" fill="#111">Check before power-on</text>
+  <text x="668" y="487" font-size="15" fill="#111">SDA and GND sit side by side: no bridge.</text>
+  <text x="668" y="511" font-size="15" fill="#111">VDD is the square pad.</text>
+
+  <!-- table -->
+  <g font-size="16" fill="#111">
+    <text x="40" y="630" font-weight="700">ESP32-C3 pad</text><text x="210" y="630" font-weight="700">Sensor pin</text><text x="370" y="630" font-weight="700">Wire</text>
+    <line x1="40" y1="638" x2="470" y2="638" stroke="#999"/>
+    <text x="40" y="660">3V3</text><text x="210" y="660">VDD</text><text x="370" y="660">red</text>
+    <text x="40" y="684">GND</text><text x="210" y="684">GND</text><text x="370" y="684">black</text>
+    <text x="40" y="708">6</text><text x="210" y="708">SCL</text><text x="370" y="708">yellow</text>
+    <text x="40" y="732">5</text><text x="210" y="732">SDA</text><text x="370" y="732">blue</text>
+  </g>
+  <g font-size="15" fill="#111">
+    <text x="540" y="630" font-weight="700">Notes</text>
+    <text x="540" y="660">Use 3V3, never the 5V pad (no regulator on this module).</text>
+    <text x="540" y="684">No resistors needed: the module has two 4.7k pull-ups.</text>
+    <text x="540" y="708">Pads 5 and 6 also drive the OLED. Sharing them is normal.</text>
+    <text x="540" y="732">Keep the sensor 2-3 cm from the board (it runs warm).</text>
+  </g>
+</svg>
