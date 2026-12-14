@@ -4,7 +4,6 @@
 #include <Adafruit_BME280.h>
 #include "bmp280.h"
 #include "config.h"
-#include "storage.h"
 
 enum SensorKind { KIND_NONE, KIND_BME280, KIND_BMP280 };
 
@@ -88,25 +87,6 @@ static bool ahtRead(float &tempC, float &humidity) {
   return true;
 }
 
-// ---------- Calibration ----------
-
-// Water vapour pressure of saturated air (Magnus formula).
-static float saturation(float tempC) {
-  return expf(17.62f * tempC / (243.12f + tempC));
-}
-
-// The board's heat warms the sensor. Correcting the temperature means the
-// humidity must be corrected too: the same water in cooler air is a higher %.
-static void applyOffset(Reading &r) {
-  float offset = storageGetTempOffset();
-  if (offset == 0) return;
-  float corrected = r.tempC + offset;
-  if (!isnan(r.humidity)) {
-    r.humidity = constrain(r.humidity * saturation(r.tempC) / saturation(corrected), 0.0f, 100.0f);
-  }
-  r.tempC = corrected;
-}
-
 // ---------- Public ----------
 
 void sensorInit() {
@@ -165,7 +145,6 @@ bool sensorRead(Reading &r) {
   if (isnan(pressPa) || pressPa < 30000 || pressPa > 110000) return false;
 
   r.pressure = pressPa / 100.0f / powf(1.0f - ALTITUDE_M / 44330.0f, 5.255f);
-  applyOffset(r);
   return true;
 }
 

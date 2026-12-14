@@ -15,6 +15,8 @@ void storageInit() {
   if (!prefs.isKey("tempMax")) {
     prefs.putFloat("tempMax", DEFAULT_TEMP_MAX);
   }
+  // Left over from the removed temperature calibration.
+  if (prefs.isKey("tempOffset")) prefs.remove("tempOffset");
 }
 
 float storageGetTempMin() {
@@ -31,12 +33,4 @@ void storageSetTempMin(float value) {
 
 void storageSetTempMax(float value) {
   prefs.putFloat("tempMax", value);
-}
-
-float storageGetTempOffset() {
-  return prefs.getFloat("tempOffset", TEMP_OFFSET_C);
-}
-
-void storageSetTempOffset(float value) {
-  prefs.putFloat("tempOffset", value);
 }

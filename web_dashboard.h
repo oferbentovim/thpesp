@@ -1,7 +1,7 @@
 #pragma once
 #include "sensor.h"
 
-// The dashboard: live readings, 24h graphs, temperature alert limits and
+// The dashboard: live readings, history graphs and CSV download, temperature alert limits and
 // the list of remembered WiFi networks.
 
 void webserverInit();

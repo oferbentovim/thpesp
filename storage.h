@@ -10,7 +10,3 @@ float storageGetTempMax();
 
 void storageSetTempMin(float value);
 void storageSetTempMax(float value);
-
-// Correction added to the temperature (set by calibrating on the dashboard).
-float storageGetTempOffset();
-void storageSetTempOffset(float value);

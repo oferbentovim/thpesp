@@ -2,16 +2,22 @@
 #include <Arduino.h>
 #include "sensor.h"
 
-// 24 hours of readings, one every 15 minutes, kept in flash (NVS) so they
-// survive reboots. Samples have no timestamps: the newest one is "ageSec"
-// old and the others are 15 minutes apart, so time the device spent powered
-// off is not shown as a gap.
+// Up to 2 years of readings, one every 15 minutes (the average of that
+// quarter hour), kept as files in the board's flash so they survive reboots.
+// One file per month; months older than 2 years are deleted. Readings are
+// stored only once the clock has been set from the internet.
 
 void historyInit();
 
-// Call on every reading; stores one only when 15 minutes have passed.
+// Call on every reading.
 void historyRecord(const Reading &r);
 
-// {"intervalSec":900,"ageSec":N,"temp":[..],"hum":[..],"press":[..]}
-// oldest first, null where a value is missing.
-String historyGetJson();
+// True once the real time is known.
+bool historyClockSet();
+
+// The readings from "from" (Unix time, UTC) on, as 10-byte records, oldest
+// first: uint32 time, int16 temperature x10, int16 humidity x10, int16
+// pressure x10, little-endian; -32768 means no value. Whole months are sent,
+// so the first records may be older than "from".
+uint32_t historyBytes(uint32_t from);
+void historyStream(uint32_t from, void (*send)(const uint8_t *data, size_t len));

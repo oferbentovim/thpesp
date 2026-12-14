@@ -2,7 +2,8 @@
 
 ESP32-C3 SuperMini with built-in 0.42" OLED + an I2C sensor.
 Shows temperature, humidity, pressure and IP on the OLED, and serves a
-dashboard with 24-hour graphs. Remembers several WiFi networks.
+dashboard with up to 2 years of graphs and a CSV download. Remembers
+several WiFi networks.
 
 Built for the **AHT20+BMP280** module; a **BME280** or plain **BMP280** (no
 humidity) also works. `H:--` on this module means the AHT20 is not answering.
@@ -33,7 +34,8 @@ Libraries (already installed on this PC): Adafruit BME280, U8g2, WiFiManager.
 The partition scheme is required: the program does not fit the default one.
 
 Open `thpesp.ino` and click Upload. If it does not start: hold **BOOT**, tap
-**RST**, release **BOOT**.
+**RST**, release **BOOT**. Keep **Erase All Flash Before Sketch Upload**
+disabled, or the history and saved WiFi networks are deleted.
 
 ## 3. WiFi
 
@@ -62,13 +64,18 @@ Building more than one? Give each its own `DEVICE_NAME` in `config.h`.
 When the temperature leaves the limits, the OLED flashes and the dashboard
 shows a warning.
 
-`/data` and `/history` return JSON (for Home Assistant and similar).
+**History:** one reading every 15 minutes (the average of that quarter hour),
+kept for 2 years in the board's flash, so it survives power cuts. Choose
+**Day / Week / Month / Year / 2 years** above the graphs. **Download CSV (all)**
+saves everything, in your local time, for Excel. Times come from the internet:
+until the device has been online once after power-on, nothing is recorded.
+Gaps in the lines are times the device was off.
+
+`/data` returns JSON (for Home Assistant and similar).
 
 ## Troubleshooting
 
 - **"No sensor / check wires"**: check the 4 wires; SDA and SCL may be swapped.
-- **Temperature reads high**: the board's heat reaches the sensor. Move it away
-  from the board, let it run 30 minutes, then use **Calibrate temperature** on
-  the dashboard (it corrects the humidity too). Calibrate again after moving
-  the sensor or changing the box.
+- **Temperature reads high**: the board's heat reaches the sensor. Move the
+  sensor further from the board (a few cm of wire), outside any box with it.
 - **Pressure differs from the forecast**: set `ALTITUDE_M` in `config.h`.

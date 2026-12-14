@@ -117,6 +117,13 @@ static void onConnected() {
     MDNS.addService("http", "tcp", 80);
     s_mdnsStarted = true;
   }
+  // Real clock for the history (UTC; the browser shows local time). It is
+  // set again every hour while connected and keeps running if WiFi drops.
+  static bool clockStarted = false;
+  if (!clockStarted) {
+    configTime(0, 0, "pool.ntp.org", "time.google.com");
+    clockStarted = true;
+  }
 }
 
 static void onPortalStart(WiFiManager *) {

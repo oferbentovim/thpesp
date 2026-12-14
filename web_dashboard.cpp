@@ -103,6 +103,9 @@ static const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
   .chart svg { display:block; width:100%; height:120px; touch-action:pan-y; }
   .chart text { font-size:10px; fill:var(--ink2); }
   .tip { position:absolute; top:0; right:0; font-size:.85em; color:var(--ink2); }
+  .ranges { display:flex; gap:4px; margin-bottom:14px; }
+  .ranges button { flex:1; margin:0; padding:6px 0; font-size:.85em; }
+  .ranges button.on { background:var(--ink); color:var(--card); border-color:var(--ink); }
   label { display:block; margin-top:10px; font-size:.9em; color:var(--ink2); }
   input { width:100%; padding:8px; margin-top:4px; font-size:1em; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:6px; }
   button { margin-top:12px; padding:8px 14px; font-size:.95em; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:6px; cursor:pointer; }
@@ -122,9 +125,14 @@ static const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
 </div>
 
 <div class="card">
+  <div class="ranges" id="ranges">
+    <button data-r="day">Day</button><button data-r="week">Week</button><button data-r="month">Month</button><button data-r="year">Year</button><button data-r="all">2 years</button>
+  </div>
   <div class="chart" id="cTemp"></div>
   <div class="chart" id="cHum"></div>
   <div class="chart" id="cPress"></div>
+  <p class="muted" id="histMsg">One reading every 15 minutes, kept for 2 years.</p>
+  <button id="csv">Download CSV (all)</button>
 </div>
 
 <div class="card">
@@ -135,16 +143,6 @@ static const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
     <button>Save limits</button>
     <p class="muted" id="limitsMsg"></p>
   </form>
-</div>
-
-<div class="card">
-  <h2>Calibrate temperature</h2>
-  <form id="cal">
-    <label>Actual temperature (&deg;C)<input type="number" step="0.1" min="-40" max="85" name="actual" required></label>
-    <button>Calibrate</button> <button type="button" id="calClear">Clear</button>
-    <p class="muted" id="calMsg">Let the device run 30 minutes first.</p>
-  </form>
-  <p class="muted">Correction in use: <span id="offset">--</span></p>
 </div>
 
 <div class="card">
@@ -171,12 +169,13 @@ async function refresh() {
     show('temp', d.tempC, 1, ' °C');
     show('hum', d.humidity, 0, ' %');
     show('press', d.pressure, 1, ' hPa');
-    $('offset').textContent = d.tempOffset.toFixed(1) + ' °C';
     $('ip').textContent = d.ip;
     $('name').textContent = document.title = d.name;
     $('status').textContent = 'Sensor: ' + d.sensor + ' · WiFi: ' + d.wifi + ' (' + d.rssi + ' dBm)';
     $('readings').classList.toggle('alert', d.outOfBound);
     $('alertMsg').hidden = !d.outOfBound;
+    $('histMsg').textContent = d.clock ? 'One reading every 15 minutes, kept for 2 years.'
+                                       : 'History is paused until the clock is set (needs internet).';
     if (!limitsLoaded) {
       $('limits').tempMin.value = d.tempMin;
       $('limits').tempMax.value = d.tempMax;
@@ -185,57 +184,166 @@ async function refresh() {
   } catch (e) { $('status').textContent = 'Device not responding'; }
 }
 
-// One value over the last 24 hours. The right edge is now.
-function chart(el, title, color, unit, digits, minSpan, values, h) {
-  const W = el.clientWidth, H = 120, L = 44, R = 8, T = 8, B = 18, DAY = 86400;
-  const n = values.length;
-  const pts = values.map((v, i) => ({ v, ago: h.ageSec + (n - 1 - i) * h.intervalSec }))
-                    .filter(p => p.v !== null && p.ago <= DAY);
+// ---------- History ----------
+// The device sends 10-byte records: time, temperature, humidity, pressure.
+// Times are UTC; the browser shows them in local time.
+
+const H_START = d => d.setHours(0, 0, 0, 0);
+const RANGES = {
+  day:   { span: 86400, bucket: 900,
+           start: d => { d.setMinutes(0, 0, 0); d.setHours(d.getHours() - d.getHours() % 6); },
+           prev: d => d.setHours(d.getHours() - 6),
+           text: d => d.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', hour12:false }),
+           tip: { weekday:'short', hour:'2-digit', minute:'2-digit', hour12:false } },
+  week:  { span: 7 * 86400, bucket: 3600, centre: true,
+           start: H_START, prev: d => d.setDate(d.getDate() - 1),
+           text: d => d.toLocaleDateString([], { weekday:'short' }),
+           tip: { weekday:'short', hour:'2-digit', minute:'2-digit', hour12:false } },
+  month: { span: 30 * 86400, bucket: 3 * 3600,
+           start: d => { H_START(d); d.setDate(d.getDate() - (d.getDay() + 6) % 7); },
+           prev: d => d.setDate(d.getDate() - 7),
+           text: d => d.toLocaleDateString([], { day:'numeric', month:'short' }),
+           tip: { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit', hour12:false } },
+  year:  { span: 365 * 86400, bucket: 86400, centre: true,
+           start: d => { H_START(d); d.setDate(1); }, prev: d => d.setMonth(d.getMonth() - 1),
+           text: d => d.toLocaleDateString([], { month:'short' }),
+           tip: { day:'numeric', month:'short', year:'numeric' } },
+  all:   { span: 730 * 86400, bucket: 2 * 86400,
+           start: d => { H_START(d); d.setDate(1); d.setMonth(d.getMonth() - d.getMonth() % 3); },
+           prev: d => d.setMonth(d.getMonth() - 3),
+           text: d => d.getMonth() ? d.toLocaleDateString([], { month:'short' }) : String(d.getFullYear()),
+           tip: { day:'numeric', month:'short', year:'numeric' } },
+};
+let range = 'week', rows = [], rowsFrom = 0;
+try { if (RANGES[localStorage.range]) range = localStorage.range; } catch (e) {}
+
+async function loadHistory(from) {
+  const buf = await (await fetch('/history.bin?from=' + from)).arrayBuffer();
+  const dv = new DataView(buf), out = [];
+  for (let o = 0; o + 10 <= buf.byteLength; o += 10) {
+    const v = k => { const x = dv.getInt16(o + k, true); return x === -32768 ? null : x / 10; };
+    out.push({ t: dv.getUint32(o, true), v: [v(4), v(6), v(8)] });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+// Averages one value into buckets of the range's size.
+function series(i, from, bucket) {
+  const out = [];
+  let key = null, sum = 0, n = 0;
+  const flush = () => { if (n) out.push({ t: key * bucket + (bucket > 900 ? bucket / 2 : 0), v: sum / n }); };
+  for (const r of rows) {
+    if (r.t < from || r.v[i] === null) continue;
+    const k = Math.floor(r.t / bucket);
+    if (k !== key) { flush(); key = k; sum = 0; n = 0; }
+    sum += r.v[i]; n++;
+  }
+  flush();
+  return out;
+}
+
+function chart(el, title, color, unit, digits, minSpan, idx) {
+  const R_ = RANGES[range], W = el.clientWidth, H = 120, L = 44, R = 8, T = 8, B = 18;
+  const now = Date.now() / 1000, from = now - R_.span;
+  const pts = series(idx, from, R_.bucket);
   let svg = '';
   if (!pts.length) {
-    svg = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">No data yet</text>`;
+    svg = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">No data for this period yet</text>`;
   } else {
     let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
     const pad = Math.max(0, minSpan - (hi - lo)) / 2;
     lo -= pad; hi += pad;
-    const x = ago => L + (1 - ago / DAY) * (W - L - R);
+    const x = t => L + (t - from) / R_.span * (W - L - R);
     const y = v => T + (hi - v) / (hi - lo) * (H - T - B);
-    const clock = ago => new Date(Date.now() - ago * 1000).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', hour12:false });
+    const when = t => new Date(t * 1000).toLocaleString([], R_.tip);
     for (const v of [hi, (hi + lo) / 2, lo])
       svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>` +
              `<text x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${v.toFixed(digits)}</text>`;
-    for (const hr of [24, 18, 12, 6, 0])
-      svg += `<text x="${x(hr * 3600)}" y="${H - 3}" text-anchor="${hr == 24 ? 'start' : hr ? 'middle' : 'end'}">${hr ? clock(hr * 3600) : 'now'}</text>`;
-    svg += pts.length > 1
-      ? `<polyline fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" points="${pts.map(p => x(p.ago) + ',' + y(p.v)).join(' ')}"/>`
-      : `<circle cx="${x(pts[0].ago)}" cy="${y(pts[0].v)}" r="4" fill="${color}"/>`;
+    // Time marks: a faint line at each boundary; the label sits on the line,
+    // or in the middle of the period for days of the week and months.
+    const d = new Date(now * 1000); R_.start(d);
+    for (let next = now; d / 1000 > from - R_.span; next = d / 1000, R_.prev(d)) {
+      const t = d / 1000;
+      if (t >= from) svg += `<line x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}" stroke="var(--line)"/>`;
+      let lx = null;
+      if (R_.centre) {
+        const a = Math.max(t, from);
+        if (next - a >= 0.4 * (next - t) && next > a) lx = x((a + next) / 2);
+      } else if (t >= from) lx = x(t);
+      if (lx !== null && lx > L + 12 && lx < W - R - 12)
+        svg += `<text x="${lx}" y="${H - 3}" text-anchor="middle">${R_.text(d)}</text>`;
+    }
+    // The line, broken where the device was off.
+    let path = '';
+    pts.forEach((p, i) => {
+      const gap = i == 0 || p.t - pts[i - 1].t > 2.5 * R_.bucket;
+      const lone = gap && (i == pts.length - 1 || pts[i + 1].t - p.t > 2.5 * R_.bucket);
+      path += (gap ? 'M' : 'L') + x(p.t).toFixed(1) + ',' + y(p.v).toFixed(1) + (lone ? 'l0,0' : '');
+    });
+    svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
     svg += `<g class="cross" visibility="hidden"><line y1="${T}" y2="${H - B}" stroke="var(--ink2)"/><circle r="4" fill="${color}" stroke="var(--card)" stroke-width="2"/></g>`;
     el.onpointermove = e => {
       const px = e.clientX - el.getBoundingClientRect().left;
-      const p = pts.reduce((a, b) => Math.abs(x(b.ago) - px) < Math.abs(x(a.ago) - px) ? b : a);
+      const p = pts.reduce((a, b) => Math.abs(x(b.t) - px) < Math.abs(x(a.t) - px) ? b : a);
       const g = el.querySelector('.cross');
       g.setAttribute('visibility', 'visible');
-      g.setAttribute('transform', `translate(${x(p.ago)},0)`);
+      g.setAttribute('transform', `translate(${x(p.t)},0)`);
       g.querySelector('circle').setAttribute('cy', y(p.v));
-      el.querySelector('.tip').textContent = clock(p.ago) + '  ' + p.v.toFixed(1) + unit;
+      el.querySelector('.tip').textContent = when(p.t) + '  ' + p.v.toFixed(1) + unit;
     };
     el.onpointerleave = () => {
       el.querySelector('.cross').setAttribute('visibility', 'hidden');
       el.querySelector('.tip').textContent = '';
     };
   }
-  el.innerHTML = `<h2><i style="background:${color}"></i>${title}, 24 h</h2><div class="tip"></div>` +
-                 `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}, last 24 hours">${svg}</svg>`;
+  el.innerHTML = `<h2><i style="background:${color}"></i>${title}</h2><div class="tip"></div>` +
+                 `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title} history">${svg}</svg>`;
+}
+
+function drawCharts() {
+  for (const b of $('ranges').children) b.classList.toggle('on', b.dataset.r === range);
+  chart($('cTemp'), 'Temperature', 'var(--temp)', ' °C', 1, 2, 0);
+  chart($('cHum'), 'Humidity', 'var(--hum)', ' %', 0, 10, 1);
+  chart($('cPress'), 'Pressure', 'var(--press)', ' hPa', 1, 4, 2);
 }
 
 async function refreshHistory() {
   try {
-    const h = await (await fetch('/history')).json();
-    chart($('cTemp'), 'Temperature', 'var(--temp)', ' °C', 1, 2, h.temp, h);
-    chart($('cHum'), 'Humidity', 'var(--hum)', ' %', 0, 10, h.hum, h);
-    chart($('cPress'), 'Pressure', 'var(--press)', ' hPa', 1, 4, h.press, h);
+    rowsFrom = Math.floor(Date.now() / 1000 - RANGES[range].span);
+    rows = await loadHistory(rowsFrom);
   } catch (e) { /* next refresh will try again */ }
+  drawCharts();
 }
+
+$('ranges').onclick = e => {
+  if (!e.target.dataset.r) return;
+  range = e.target.dataset.r;
+  try { localStorage.range = range; } catch (err) {}
+  drawCharts();      // at once with what is loaded, then with the full period
+  refreshHistory();
+};
+
+$('csv').onclick = async () => {
+  const btn = $('csv');
+  btn.disabled = true; btn.textContent = 'Preparing...';
+  try {
+    const all = await loadHistory(0);
+    const two = n => String(n).padStart(2, '0');
+    const cell = v => v === null ? '' : v.toFixed(1);
+    let csv = 'Time,Temperature (C),Humidity (%),Pressure (hPa)\r\n';
+    for (const r of all) {
+      const d = new Date(r.t * 1000);
+      csv += `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())},` +
+             `${cell(r.v[0])},${cell(r.v[1])},${cell(r.v[2])}\r\n`;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' }));
+    a.download = $('name').textContent + '-history.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  } catch (e) { alert('Download failed - try again.'); }
+  btn.disabled = false; btn.textContent = 'Download CSV (all)';
+};
 
 async function refreshNets() {
   const d = await (await fetch('/wifi')).json();
@@ -259,12 +367,6 @@ $('limits').onsubmit = async e => {
   $('limitsMsg').textContent = r.ok ? 'Saved.' : await r.text();
   refresh();
 };
-async function calibrate(data) {
-  const r = await post('/calibrate', data);
-  $('calMsg').textContent = r.ok ? 'Saved. The new value shows in a few seconds.' : await r.text();
-}
-$('cal').onsubmit = e => { e.preventDefault(); calibrate(new FormData(e.target)); };
-$('calClear').onclick = () => calibrate({});
 $('addNet').onsubmit = async e => {
   e.preventDefault();
   const r = await post('/wifi/add', new FormData(e.target));
@@ -279,7 +381,7 @@ $('reset').onclick = async () => {
 refresh(); refreshHistory(); refreshNets().catch(() => {});
 setInterval(refresh, 3000);
 setInterval(refreshHistory, 300000);
-addEventListener('resize', refreshHistory);
+addEventListener('resize', drawCharts);
 </script>
 </body></html>
 )HTML";
@@ -320,16 +422,25 @@ static void handleData() {
   json += ",\"tempC\":" + jsonNumber(s_r.tempC, 1);
   json += ",\"humidity\":" + jsonNumber(s_r.humidity, 0);
   json += ",\"pressure\":" + jsonNumber(s_r.pressure, 1);
-  json += ",\"tempOffset\":" + jsonNumber(storageGetTempOffset(), 1);
   json += ",\"tempMin\":" + jsonNumber(tMin, 1);
   json += ",\"tempMax\":" + jsonNumber(tMax, 1);
   json += String(",\"outOfBound\":") + (outOfBound ? "true" : "false");
+  json += String(",\"clock\":") + (historyClockSet() ? "true" : "false");
   json += "}";
   server.send(200, "application/json", json);
 }
 
+static void sendPart(const uint8_t *data, size_t len) {
+  server.sendContent((const char *)data, len);
+}
+
+// /history.bin?from=<unix time>: the stored readings, see history.h.
 static void handleHistory() {
-  server.send(200, "application/json", historyGetJson());
+  uint32_t from = strtoul(server.arg("from").c_str(), nullptr, 10);
+  server.sendHeader("Cache-Control", "no-store");
+  server.setContentLength(historyBytes(from));
+  server.send(200, "application/octet-stream", "");
+  historyStream(from, sendPart);
 }
 
 static void handleLimits() {
@@ -341,29 +452,6 @@ static void handleLimits() {
   }
   storageSetTempMin(tMin);
   storageSetTempMax(tMax);
-  server.send(200, "text/plain", "OK");
-}
-
-// "actual" = what a trusted thermometer shows now. Without it the correction
-// is cleared.
-static void handleCalibrate() {
-  float offset = 0;
-  if (server.hasArg("actual")) {
-    if (!s_ok) {
-      server.send(400, "text/plain", "No sensor reading to calibrate against.");
-      return;
-    }
-    // s_r already includes the correction in use.
-    offset = storageGetTempOffset() + server.arg("actual").toFloat() - s_r.tempC;
-    if (fabsf(offset) > 15.0f) {
-      server.send(400, "text/plain", "More than 15 degrees apart - check the value.");
-      return;
-    }
-  }
-  storageSetTempOffset(offset);
-  Reading r;
-  s_ok = sensorRead(r); // so that a repeated click starts from the new value
-  s_r = r;
   server.send(200, "text/plain", "OK");
 }
 
@@ -406,9 +494,8 @@ static void handleWifiReset() {
 void webserverInit() {
   server.on("/", HTTP_GET, handleRoot);
   server.on("/data", HTTP_GET, handleData);
-  server.on("/history", HTTP_GET, handleHistory);
+  server.on("/history.bin", HTTP_GET, handleHistory);
   server.on("/limits", HTTP_POST, handleLimits);
-  server.on("/calibrate", HTTP_POST, handleCalibrate);
   server.on("/wifi", HTTP_GET, handleWifiList);
   server.on("/wifi/add", HTTP_POST, handleWifiAdd);
   server.on("/wifi/forget", HTTP_POST, handleWifiForget);

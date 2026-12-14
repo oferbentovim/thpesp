@@ -30,11 +30,7 @@ static const int KNOWN_WIFI_NETWORKS_COUNT = sizeof(KNOWN_WIFI_NETWORKS) / sizeo
 #define I2C_SDA_PIN 5
 #define I2C_SCL_PIN 6
 
-// ---------- Calibration ----------
-// Starting temperature correction. Normally leave it at 0 and calibrate from
-// the dashboard instead (that value is saved on the device and wins).
-#define TEMP_OFFSET_C 0.0f
-
+// ---------- Pressure ----------
 // 0 = show the real pressure at the device. Set your altitude in meters to
 // show sea-level pressure instead (the number weather forecasts use).
 #define ALTITUDE_M 0.0f
